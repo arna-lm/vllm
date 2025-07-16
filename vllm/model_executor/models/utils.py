@@ -19,7 +19,9 @@ from vllm.multimodal import MultiModalPlaceholderMap, NestedTensors
 from vllm.sequence import IntermediateTensors
 from vllm.utils import (get_cuda_view_from_cpu_tensor, is_pin_memory_available,
                         is_uva_available)
+from arna import scaleup_copier
 
+copier = scaleup_copier(chunk_size=8*1024*1024, shm_name="/ALOY")
 logger = init_logger(__name__)
 
 WeightsMapping = Mapping[str, Optional[str]]
@@ -591,6 +593,16 @@ def maybe_offload_to_cpu(module: torch.nn.Module) -> torch.nn.Module:
 
         def forward(*args, **kwargs):
             module.forward = original_forward
+            device_state = {}
+
+            # for k, v in module.state_dict().items():
+            #     vt: torch.Tensor = v
+            #     device_v = torch.empty_like(vt, device=device)
+            #     # device_v.copy_(vt)
+            #     copier.copy_tensor(vt, device_v)
+            #     copier.wait_for_copy()
+            #     device_state[k] = device_v
+
             device_state = {
                 # here we blindly call `to(device)`
                 # if the parameter is already on the device, it will be a no-op
